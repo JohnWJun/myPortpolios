@@ -1,0 +1,149 @@
+---
+title: "Cortexa — AI-Powered Marketing Content & Knowledge Operations Platform"
+description: "Designed and built a two-plane RAG system for marketing teams — grounded content generation, language control, versioned knowledge indexes, and multi-channel publishing, iterated from a bare-bones retriever to a production-hardened SaaS platform."
+date: "2025-12-01"
+category: "ai-service"
+tags: ["RAG", "LLM", "pgvector", "FastAPI", "Next.js", "knowledge-management", "martech", "saas", "encryption", "hybrid-search"]
+techStack: ["Next.js 14", "TypeScript", "Tailwind CSS", "React Query", "FastAPI", "SQLAlchemy", "Alembic", "PostgreSQL", "pgvector", "Redis", "RQ", "Docker", "Render"]
+featured: true
+status: "production"
+demo: "https://getcortexa.app/"
+impact: "Two-plane RAG architecture supporting versioned knowledge indexes, AES-256 envelope encryption, hybrid retrieval, brand language enforcement, and multi-channel marketing publishing — designed for production-grade SaaS delivery"
+---
+
+Cortexa is a multi-tenant RAG SaaS that turns internal documents into grounded answers, reusable marketing content, and connector-ready outputs. The product combines document ingestion, hybrid retrieval, multimodal grounding, async generation workflows, and self-serve billing into a production-oriented knowledge platform.
+
+## What I Built
+
+I designed and implemented the core application stack across backend, frontend, data, and operations.
+
+- Built a FastAPI backend and Next.js frontend for a document-centric AI workspace product.
+- Designed a PostgreSQL + pgvector retrieval layer for semantic and keyword-based search.
+- Implemented document ingestion pipelines for text and PDF sources, including chunking, embedding, indexing, and background processing.
+- Added multimodal retrieval support by extracting PDF image assets, persisting chunk-image mappings, and sending linked visual evidence into answer-time LLM calls.
+- Reworked long-running generation flows into async answer runs so text responses return immediately while image generation completes in the background.
+- Implemented self-serve Stripe billing with Checkout, Customer Portal, webhook-based plan synchronization, and billing safety checks.
+
+## Core Architecture
+
+### RAG Pipeline
+
+Documents are uploaded, chunked, embedded with OpenAI embeddings, and stored in pgvector-backed indexes. At query time, the system performs hybrid retrieval using both vector similarity and keyword relevance, then builds grounded prompts using only the selected references.
+
+Key implementation points:
+
+- Chunk-level ingestion and embedding indexing
+- Hybrid retrieval with rerank-friendly scoring
+- Grounded answer generation with inline references
+- Prompt snapshot and reference payloads for reproducibility and debugging
+
+### Multimodal Grounding
+
+For PDF documents, extracted images are stored separately from text chunks. I introduced persisted chunk-image mappings so retrieval can attach visual evidence directly to relevant chunks instead of relying only on page heuristics.
+
+Key implementation points:
+
+- PDF image extraction
+- R2-backed image asset storage
+- chunk_image_links persistence layer
+- Linked image injection into multimodal LLM requests
+- Used-image tracking in answer responses
+
+### Async Answer Runs
+
+To prevent large multimodal requests and generated image payloads from breaking synchronous answer responses, I redesigned the workflow around persisted answer runs. The text answer is returned first, while image generation continues asynchronously through a worker job.
+
+Key implementation points:
+
+- answer_runs persistence model
+- Async generated-image workflow
+- Query history and result reuse
+- Generated image TTL and cleanup strategy
+- Superseding stale pending runs on new user queries
+
+## Infrastructure and Operations
+
+### Background Jobs
+
+I used Redis + RQ workers to offload indexing, connector sync, and other long-running tasks from the request-response path.
+
+Key implementation points:
+
+- Worker-based indexing and document processing
+- Queue-based async image generation
+- Failed-job investigation and cleanup
+- Redis request minimization through health check redesign and scheduler removal
+
+### Storage
+
+The platform uses object storage for uploaded and extracted assets, while keeping metadata in the application database.
+
+Key implementation points:
+
+- R2 object storage for document and image assets
+- Metadata persistence in PostgreSQL
+- Encrypted asset handling and controlled retrieval paths
+
+### Billing
+
+I implemented subscription billing with Stripe so users can upgrade and manage plans without manual intervention.
+
+Key implementation points:
+
+- Stripe Checkout integration
+- Customer Portal integration
+- Webhook-based subscription state sync
+- Webhook idempotency protection
+- Price-ID-based entitlement validation
+
+## Product and Cost Controls
+
+Because image generation is a high-variance cost center, I added plan and usage controls directly into the product.
+
+Key implementation points:
+
+- Pro-only gated image generation
+- Explicit user-triggered generation instead of automatic generation
+- Monthly generated-image quota enforcement
+- Lower-cost image model selection for healthier margins
+- Usage accounting integrated into account plan logic
+
+## Technologies Used
+
+- FastAPI
+- Next.js 14
+- TypeScript
+- PostgreSQL
+- pgvector
+- Redis
+- RQ
+- OpenAI API
+- Cloudflare R2
+- Stripe
+- Alembic
+- SQLAlchemy
+- React Query
+- Tailwind CSS
+
+## Problems Solved
+
+This project was not only about building features, but also about solving real operational issues that emerged during development.
+
+Examples:
+
+- Reduced Redis overuse by separating liveness and readiness health checks
+- Prevented webhook replay problems with Stripe event idempotency
+- Avoided socket hang-ups by splitting text and image generation into separate async phases
+- Improved retrieval quality by persisting chunk-image links instead of recalculating relationships on every request
+- Added cost-aware generation policies to keep AI usage commercially viable
+
+## Outcome
+
+Cortexa evolved from a basic document Q&A system into a more complete AI application platform with:
+
+- grounded document retrieval,
+- multimodal answer generation,
+- reusable query history,
+- marketing content workflows,
+- connector conversion paths,
+- and self-serve subscription billing.

@@ -1,0 +1,104 @@
+---
+title: "AMAD — Full-Stack Meditation & Spiritual Journaling Platform"
+description: "Built a full-stack spiritual journaling platform with real-time P2P chat, AI counseling, Stripe subscription billing, and OAuth2 multi-platform auth — across a Spring Boot API, Next.js web app, and React Native mobile app."
+date: "2026-02-01"
+category: "sns"
+tags: ["Spring Boot", "Next.js", "React Native", "WebSocket", "Stripe", "OAuth2", "JWT", "AI", "full-stack", "Expo"]
+techStack: ["Spring Boot 2.7", "Java", "MySQL", "Spring Security", "JWT", "WebSocket (STOMP)", "Next.js 14", "TypeScript", "Recoil", "Three.js", "React Native", "Expo 54", "Stripe", "Docker", "AWS RDS"]
+featured: true
+status: "production"
+demo: "http://amissionaday.duckdns.org/"
+impact: "3-client platform (Spring Boot API + Next.js + React Native), 12 bounded domains, 4 Stripe subscription tiers, real-time P2P chat, tier-gated AI counseling"
+---
+
+AMAD (A Mission A Day) is a full-stack spiritual journaling platform where users complete daily missions, share reflections, chat in real time, and access AI-powered counseling. The system spans a Spring Boot REST API backend, a Next.js web frontend, and a React Native mobile app.
+
+## What I Built
+
+- Designed and implemented a Spring Boot REST API covering 12 bounded domains: Post, Member, Comment, AMAD, Chat, AI Chat, Billing, Follow, Group, Search, Answer, and Notification.
+- Built dual-token JWT authentication with silent refresh, a custom JWT verification filter, and Google OAuth2 supporting both web and mobile redirect targets from a single OAuth flow.
+- Implemented Stripe subscription billing with 4 tiers, 6 webhook event types, and webhook-driven state transitions.
+- Built real-time P2P chat using WebSocket (STOMP over SockJS) with a dedicated ChatController for relay and a REST controller for metadata.
+- Proxied to an external Python AI service with per-tier daily quota enforcement and tier-gated chat history depth.
+- Built a Next.js 14 App Router frontend with 32 routes, parallel modal routes, and a 3D landing page using React Three Fiber.
+- Built a React Native Expo mobile app with file-based navigation, Zustand persistent auth, and deep-link OAuth callback handling.
+
+## Core Architecture
+
+### Authentication
+
+- Dual-token JWT: access token (120 min) + refresh token (420 min), HMAC-SHA signed via jjwt.
+- JWT verification filter applied on every request.
+- Google OAuth2 with a custom `OAuth2MemberSuccessHandler` that reads a platform parameter from the OAuth state field and redirects to the web frontend or to the `amad://oauth/callback` mobile deep-link accordingly.
+- Custom `AuthorizationRequestRepository` persists OAuth state in-memory to support the mobile redirect flow without server-side session.
+
+### Billing
+
+- 4 subscription tiers: FREE (3 AI req/day, 2 verses), PREMIUM (30 AI req/day, 10 verses, 30-turn history), GRACE (3-day grace window, 5 req/day), CANCELING (active until period end, PREMIUM limits).
+- Endpoints: checkout session creation, customer portal, webhook handler, reactivation, and cancellation.
+- Stripe webhook handler processes 6 event types and drives all subscription state transitions.
+
+### Real-Time Chat
+
+- WebSocket broker with `/topic` destination prefix, transported over SockJS.
+- `ChatController` handles WebSocket message relay; `ChatRestController` handles REST metadata endpoints.
+- Notification pings delivered to `/topic/notification/{memberId}`.
+
+### AI Counseling
+
+- Proxies requests to an external Python AI service with a 20-second timeout.
+- Per-tier daily request quotas enforced server-side before forwarding to the AI service.
+- Chat history depth gated by subscription tier (30 turns for PREMIUM, reduced for lower tiers).
+
+### Frontend (Next.js)
+
+- App Router with two route groups: `(beforeLogin)` and `(afterLogin)`.
+- Parallel routes (`/@modal`) for modal overlays without full-page navigation.
+- 32 routes across 3 nested layout files.
+- Recoil state: `MemberAtom` persisted to localStorage, `subscriptionStatusAtom`, `unreadMessageCountAtom`.
+- `apiFetch()` core utility: auto Bearer token injection, silent 401 retry with refresh token rotation, typed `ApiResult<T>` response wrapper.
+- 10 domain API modules built on `apiFetch()`.
+- 3D landing page with React Three Fiber: GLTF model load, camera auto-fit, and smooth continuous rotation via `useFrame`.
+
+### Mobile (React Native)
+
+- Expo Router 5 file-based navigation.
+- Zustand + AsyncStorage for persistent auth state; `expo-secure-store` for credential storage.
+- Deep-link OAuth: `amad://oauth/callback` handled by `expo-auth-session`; backend detects the `~mobile` suffix in OAuth state to select the correct redirect path.
+
+## Technologies Used
+
+- Spring Boot 2.7
+- Java
+- Spring Security
+- Spring Data JPA
+- MySQL / H2
+- MapStruct
+- Lombok
+- WebSocket (STOMP over SockJS)
+- JWT (jjwt)
+- Stripe SDK
+- Next.js 14
+- TypeScript
+- Recoil
+- Three.js / React Three Fiber
+- React Native (Expo 54)
+- Expo Router
+- Zustand
+- AsyncStorage
+- expo-auth-session
+- Docker
+- AWS RDS
+
+## Problems Solved
+
+- Unified a single Google OAuth2 flow for two different redirect targets (web vs. mobile deep-link) by encoding a platform discriminator in the OAuth state parameter and reading it in a custom success handler.
+- Supported stateless mobile OAuth without server-side session by persisting OAuth state in-memory via a custom `AuthorizationRequestRepository`.
+- Prevented quota abuse on a shared AI backend by enforcing per-tier daily limits server-side before proxying any request to the Python AI service.
+- Decoupled WebSocket message relay from REST metadata by splitting chat into two controllers, keeping transport and API concerns separate.
+- Handled subscription edge cases (grace periods, mid-cycle cancellations) through explicit tier states (GRACE, CANCELING) driven entirely by Stripe webhook events rather than polling.
+- Implemented silent JWT refresh on the frontend so 401s are retried transparently without disrupting the user session.
+
+## Outcome
+
+AMAD is a working 3-client production platform covering the full lifecycle of a subscription SaaS: user registration and OAuth login across web and mobile, daily mission and journaling content, real-time group chat, AI counseling gated by subscription tier, and self-serve billing with upgrade, cancellation, grace, and reactivation flows. The backend spans approximately 105 Java classes and 6,800 lines across 12 bounded domains with 10+ REST controllers.

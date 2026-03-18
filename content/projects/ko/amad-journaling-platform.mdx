@@ -1,0 +1,104 @@
+---
+title: "AMAD — 풀스택 명상 & 영적 저널링 플랫폼"
+description: "실시간 P2P 채팅, AI 상담, Stripe 구독 결제, OAuth2 멀티 플랫폼 인증을 갖춘 풀스택 영적 저널링 플랫폼을 구축했습니다 — Spring Boot API, Next.js 웹앱, React Native 모바일 앱을 포함합니다."
+date: "2026-02-01"
+category: "sns"
+tags: ["Spring Boot", "Next.js", "React Native", "WebSocket", "Stripe", "OAuth2", "JWT", "AI", "full-stack", "Expo"]
+techStack: ["Spring Boot 2.7", "Java", "MySQL", "Spring Security", "JWT", "WebSocket (STOMP)", "Next.js 14", "TypeScript", "Recoil", "Three.js", "React Native", "Expo 54", "Stripe", "Docker", "AWS RDS"]
+featured: true
+status: "production"
+demo: "http://amissionaday.duckdns.org/"
+impact: "3개 클라이언트 플랫폼 (Spring Boot API + Next.js + React Native), 12개 바운디드 도메인, 4단계 Stripe 구독, 실시간 P2P 채팅, 티어별 AI 상담"
+---
+
+## 구축 내용
+
+- 사용자가 매일 영적 미션을 수행하고, 묵상 기록을 작성하며, 실시간으로 소통하고, AI 상담을 받을 수 있는 풀스택 명상 저널링 플랫폼
+- **백엔드**: Spring Boot 2.7 REST API — 12개 바운디드 도메인, 105개 Java 클래스, 약 6,800줄
+- **웹 프론트엔드**: Next.js 14 App Router — 96개 파일, 32개 API 라우트
+- **모바일 앱**: React Native (Expo 54) — 파일 기반 네비게이션, 웹과 동일한 인증 플로우 공유
+- 인프라: AWS RDS (MySQL), Docker
+
+---
+
+## 핵심 아키텍처
+
+- 3개 클라이언트 플랫폼이 단일 Spring Boot API를 공유
+- 바운디드 도메인: Post, Member, Comment, AMAD, Chat, AI Chat, Billing, Follow, Group, Search, Answer, Notification
+- 10개 이상의 REST 컨트롤러, 6가지 Stripe webhook 이벤트 처리
+
+### 인증
+
+- **Dual-token JWT**: access token (120분) + refresh token (420분), HMAC-SHA (jjwt)
+- **Google OAuth2**: 커스텀 `OAuth2MemberSuccessHandler` — OAuth state 파라미터로 플랫폼(웹/모바일)을 감지하여, 웹은 일반 리다이렉트, 모바일은 딥링크(`amad://oauth/callback`)로 분기
+- 모바일 OAuth 플로우를 위한 커스텀 `AuthorizationRequestRepository` 적용 (서버 세션 없는 stateless 처리)
+
+### 결제
+
+- Stripe 기반 4단계 구독 티어:
+  - **FREE**: AI 요청 3회/일, 구절 2개
+  - **PREMIUM**: AI 요청 30회/일, 구절 10개, 대화 기록 30턴
+  - **GRACE**: 결제 만료 후 3일 유예 기간
+  - **CANCELING**: 구독 기간 종료 전까지 PREMIUM 한도 유지
+- 6가지 Stripe webhook 이벤트로 구독 상태 전환을 서버에서 자동 처리
+
+### 실시간 채팅
+
+- WebSocket (STOMP over SockJS) 기반 실시간 P2P 채팅
+- `/topic` 목적지 프리픽스 사용, WebSocket 브로커 구성
+- 알림 핑: `/topic/notification/{memberId}` 경로로 푸시
+
+### AI 상담
+
+- 외부 Python AI 서비스에 프록시, 타임아웃 20초
+- 일일 요청 쿼터를 서버에서 티어별로 강제 적용
+- 대화 기록 깊이(history depth)도 구독 티어에 따라 제한
+
+### 프론트엔드 (Next.js)
+
+- App Router 라우트 그룹: `(beforeLogin)/`, `(afterLogin)/`
+- Parallel routes (`/@modal`)로 오버레이 구현
+- Recoil 상태 관리: `MemberAtom` (localStorage 지속), `subscriptionStatusAtom`
+- `apiFetch()` 코어 유틸: 401 감지 시 silent refresh token rotation, 타입 안전 `ApiResult<T>` 반환
+- React Three Fiber 기반 3D 랜딩 페이지 (GLTF 모델 로드, 자동 카메라 핏, 부드러운 회전)
+
+### 모바일 (React Native)
+
+- Expo Router 5 파일 기반 네비게이션
+- Zustand + AsyncStorage로 인증 상태 영속 관리
+- OAuth 딥링크: `amad://oauth/callback`으로 구글 로그인 후 앱 복귀 처리
+- `expo-auth-session`으로 OAuth 세션 핸들링
+
+---
+
+## 사용 기술
+
+| 영역 | 기술 |
+|------|------|
+| 백엔드 | Spring Boot 2.7, Spring Security, OAuth2, JWT, Spring Data JPA, MapStruct, Lombok |
+| 데이터베이스 | MySQL (AWS RDS), H2 (테스트) |
+| 실시간 | WebSocket (STOMP over SockJS) |
+| 결제 | Stripe SDK, Webhook |
+| 웹 프론트엔드 | Next.js 14, React 18, TypeScript, Recoil, Three.js, React Three Fiber |
+| 모바일 | React Native, Expo 54, Expo Router, Zustand, AsyncStorage, expo-auth-session |
+| 인프라 | Docker, AWS RDS |
+
+---
+
+## 해결한 문제
+
+- **멀티 플랫폼 OAuth 분기**: 웹과 모바일이 동일한 Google OAuth 엔드포인트를 사용하면서, state 파라미터로 플랫폼을 식별해 콜백을 웹 리다이렉트 또는 모바일 딥링크로 분기 처리
+- **모바일 stateless OAuth**: 서버 세션 없이 모바일 OAuth 플로우를 처리하기 위해 커스텀 `AuthorizationRequestRepository` 구현
+- **구독 상태 일관성**: Stripe webhook 이벤트 6종을 처리해 결제 상태(GRACE, CANCELING 포함)를 서버에서 단일 진실 원천으로 관리
+- **티어별 AI 쿼터 강제**: 일일 AI 요청 횟수와 대화 기록 깊이를 구독 티어에 따라 서버 사이드에서 검증하여 클라이언트 우회 방지
+- **silent token rotation**: `apiFetch()` 내부에서 401 응답 감지 시 refresh token으로 자동 재발급, 사용자 경험 중단 없이 세션 유지
+
+---
+
+## 결과
+
+- Spring Boot, Next.js, React Native 3개 플랫폼이 단일 API를 공유하는 일관된 풀스택 아키텍처 완성
+- 12개 바운디드 도메인으로 기능별 책임 분리, 유지보수성 확보
+- 4단계 Stripe 구독 + webhook 기반 자동 상태 전환으로 결제 로직 안정화
+- 실시간 채팅 및 알림 인프라 구축 완료
+- 웹과 모바일에서 동일한 OAuth 플로우를 플랫폼별 분기 처리로 통합 제공
